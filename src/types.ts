@@ -54,3 +54,62 @@ export interface ListenerHistoryRecord {
   date: string;
   listeners: number;
 }
+
+export interface AppleMusicPlace {
+  country: string;
+  plays: number;
+  avgDailyListeners: number;
+  radioSpins: number;
+  shazams: number;
+}
+
+export interface AppleMusicTrackStream {
+  song: string;
+  plays: number;
+  avgDailyListeners: number;
+  shazamCount: number;
+  radioSpins: number;
+  purchases: number;
+}
+
+export interface ApplePlaylistHistoryRecord {
+  date: string;
+  playlistCount: number;
+  editorialPlaylistCount: number;
+}
+
+export interface AppleTrackPlaylistCount {
+  song: string;
+  count: number;
+}
+
+// YouTube Types
+export interface YouTubeDemographic {
+  ageGroup: string;
+  malePercentage: number;
+  femalePercentage: number;
+}
+
+export interface YouTubeGeoData {
+  country: string;
+  subscribers: number;
+  commenters: number;
+  share: number;
+}
+
+export interface YouTubeViewRecord {
+  date: string;
+  views: number;
+  change: number;
+}
+
+export interface YouTubeSubscriberRecord {
+  date: string;
+  subscribers: number;
+  change: number;
+}
+
+export interface YouTubeLikeRecord {
+  date: string;
+  likes: number;
+}

@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import type { StreamRecord, TrackData, FollowerRecord, PlaylistRecord, TrackPlaylistStat, CityAudience, CountryAudience, TrendMetrics, ListenerHistoryRecord } from '../types';
+import type { StreamRecord, TrackData, FollowerRecord, PlaylistRecord, TrackPlaylistStat, CityAudience, CountryAudience, TrendMetrics, ListenerHistoryRecord, AppleMusicPlace, AppleMusicTrackStream, ApplePlaylistHistoryRecord, AppleTrackPlaylistCount, YouTubeDemographic, YouTubeGeoData, YouTubeViewRecord, YouTubeSubscriberRecord, YouTubeLikeRecord } from '../types';
 
 // Helper to parse CSV
 const parseCSV = async <T>(url: string): Promise<T[]> => {
@@ -58,6 +58,70 @@ interface RawAudienceRecord {
 interface RawMonthlyListeners {
   Date: string;
   'Monthly Listeners': string;
+}
+
+interface RawApplePlace {
+  'Countries or regions': string;
+  PLAYS: string;
+  'Avg. Daily Listeners': string;
+  'Radio Spins': string;
+  'SHAZAM COUNT': string;
+}
+
+interface RawAppleStream {
+  Song: string;
+  Plays: string;
+  'Avg. Daily Listeners': string;
+  'Shazam Count': string;
+  'Radio Spins': string;
+  Purchases: string;
+}
+
+interface RawApplePlaylistEvolution {
+  Date: string;
+  'Playlist Count': string;
+  'Editorial Playlist Count': string;
+}
+
+interface RawAppleCurrentPlaylist {
+  'Track Name': string;
+}
+
+interface RawYouTubeGeo {
+  Rank: string;
+  Country: string;
+  Views: string;
+  'Total % of YouTube Views': string;
+  Commenters: string;
+  'Total % of YouTube Commenters': string;
+  Subscribers: string;
+  'Total % of YouTube Followers': string;
+  Share: string;
+}
+
+interface RawYouTubeDemographics {
+  Category: string;
+  Group: string;
+  Male: string;
+  Female: string;
+  All: string;
+}
+
+interface RawYouTubeChannelViews {
+  Date: string;
+  Views: string;
+  'Views Change': string;
+}
+
+interface RawYouTubeLikes {
+  Date: string;
+  Data: string;
+}
+
+interface RawYouTubeSubscribers {
+  Date: string;
+  Subscribers: string;
+  'Subscribers Change': string;
 }
 
 const formatDate = (dateStr: string): string => {
@@ -202,6 +266,115 @@ export const fetchMonthlyListenersHistory = async (): Promise<ListenerHistoryRec
   return data.map(row => ({
     date: formatDate(row.Date),
     listeners: parseNumber(row['Monthly Listeners'])
+  })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+};
+
+export const fetchAppleMusicPlaces = async (): Promise<AppleMusicPlace[]> => {
+  const data = await parseCSV<RawApplePlace>('/data/Apple Music/Apple Music Places.csv');
+  return data.map(row => ({
+    country: row['Countries or regions'],
+    plays: parseNumber(row.PLAYS),
+    avgDailyListeners: parseNumber(row['Avg. Daily Listeners']),
+    radioSpins: parseNumber(row['Radio Spins']),
+    shazams: parseNumber(row['SHAZAM COUNT']),
+  })).filter(p => p.plays > 0); // Only places with plays
+};
+
+export const fetchAppleMusicStreams = async (): Promise<AppleMusicTrackStream[]> => {
+  const data = await parseCSV<RawAppleStream>('/data/Apple Music/Apple Music Streams.csv');
+  return data.map(row => ({
+    song: row.Song,
+    plays: parseNumber(row.Plays),
+    avgDailyListeners: parseNumber(row['Avg. Daily Listeners']),
+    shazamCount: parseNumber(row['Shazam Count']),
+    radioSpins: parseNumber(row['Radio Spins']),
+    purchases: parseNumber(row.Purchases),
+  }));
+};
+
+export const fetchApplePlaylistHistory = async (): Promise<ApplePlaylistHistoryRecord[]> => {
+  const data = await parseCSV<RawApplePlaylistEvolution>('/data/Apple Music/Apple Music Playlist Evolution.csv');
+  return data.map(row => ({
+    date: formatDate(row.Date),
+    playlistCount: parseNumber(row['Playlist Count']),
+    editorialPlaylistCount: parseNumber(row['Editorial Playlist Count']),
+  })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+};
+
+export const fetchAppleTrackPlaylistCounts = async (): Promise<AppleTrackPlaylistCount[]> => {
+  const data = await parseCSV<RawAppleCurrentPlaylist>('/data/Apple Music/Apple Music Playlist- Current Playlists.csv');
+  const counts = new Map<string, number>();
+
+  data.forEach(row => {
+    const track = row['Track Name'];
+    if (track) {
+      counts.set(track, (counts.get(track) || 0) + 1);
+    }
+  });
+
+  return Array.from(counts.entries()).map(([song, count]) => ({
+    song,
+    count
+  }));
+};
+
+const parsePercentage = (val: string): number => {
+  if (!val) return 0;
+  return parseFloat(val.replace('%', ''));
+};
+
+export const fetchYouTubeGeoData = async (): Promise<YouTubeGeoData[]> => {
+  const data = await parseCSV<RawYouTubeGeo>('/data/YouTube/Youtube Audience and Fanbase- Top Countries.csv');
+  return data
+    .filter(row => row.Country) // Filter out empty rows
+    .map(row => ({
+      country: row.Country,
+      subscribers: parseNumber(row.Subscribers),
+      commenters: parseNumber(row.Commenters),
+      share: parsePercentage(row.Share)
+    }))
+    .sort((a, b) => b.subscribers - a.subscribers);
+};
+
+export const fetchYouTubeDemographics = async (type: 'subscribers' | 'comments'): Promise<YouTubeDemographic[]> => {
+  const file = type === 'subscribers' 
+    ? 'YouTube Audience Demographics - Subscribers.csv' 
+    : 'YouTube Audience Demographics - Comments.csv';
+  
+  const data = await parseCSV<RawYouTubeDemographics>(`/data/YouTube/${file}`);
+  
+  return data
+    .filter(row => row.Category === 'Age') // Only focus on Age groups for now
+    .map(row => ({
+      ageGroup: row.Group,
+      malePercentage: parsePercentage(row.Male),
+      femalePercentage: parsePercentage(row.Female)
+    }));
+};
+
+export const fetchYouTubeViews = async (): Promise<YouTubeViewRecord[]> => {
+  const data = await parseCSV<RawYouTubeChannelViews>('/data/YouTube/YouTube Channel Views.csv');
+  return data.map(row => ({
+    date: formatDate(row.Date),
+    views: parseNumber(row.Views),
+    change: parseNumber(row['Views Change'])
+  })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+};
+
+export const fetchYouTubeSubscribers = async (): Promise<YouTubeSubscriberRecord[]> => {
+  const data = await parseCSV<RawYouTubeSubscribers>('/data/YouTube/YouTube Subscribers.csv');
+  return data.map(row => ({
+    date: formatDate(row.Date),
+    subscribers: parseNumber(row.Subscribers),
+    change: parseNumber(row['Subscribers Change'])
+  })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+};
+
+export const fetchYouTubeLikes = async (): Promise<YouTubeLikeRecord[]> => {
+  const data = await parseCSV<RawYouTubeLikes>('/data/YouTube/Youtube Likes.csv');
+  return data.map(row => ({
+    date: formatDate(row.Date),
+    likes: parseNumber(row.Data)
   })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 };
 

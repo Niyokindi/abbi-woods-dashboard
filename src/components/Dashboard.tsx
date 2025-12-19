@@ -9,17 +9,26 @@ import { TrackPlaylistBarChart } from './TrackPlaylistBarChart';
 import { AudienceLocationChart } from './AudienceLocationChart';
 import { ListenersTrendChart } from './ListenersTrendChart';
 
-const NavLink = ({ active, children }: { active?: boolean; children: React.ReactNode }) => (
-  <button 
-    className={`px-4 py-2 rounded-full text-sm font-bold transition-colors ${
-      active 
-        ? 'bg-[#1DB954] text-black' 
-        : 'bg-[#282828] text-white hover:bg-[#333]'
-    }`}
-  >
-    {children}
-  </button>
-);
+import { Link, useLocation } from 'react-router-dom';
+
+const NavLink = ({ to, children }: { to: string; children: React.ReactNode }) => {
+  const location = useLocation();
+  const active = location.pathname === to;
+  
+  return (
+    <Link to={to}>
+      <button 
+        className={`px-4 py-2 rounded-full text-sm font-bold transition-colors ${
+          active 
+            ? 'bg-[#1DB954] text-black' 
+            : 'bg-[#282828] text-white hover:bg-[#333]'
+        }`}
+      >
+        {children}
+      </button>
+    </Link>
+  );
+};
 
 export const Dashboard = () => {
   const [totalStreamsData, setTotalStreamsData] = useState<StreamRecord[]>([]);
@@ -98,10 +107,10 @@ export const Dashboard = () => {
            </div>
            
            <nav className="flex gap-3">
-             <NavLink active>Spotify</NavLink>
-             <NavLink>Apple Music</NavLink>
-             <NavLink>YouTube</NavLink>
-             <NavLink>Social Media</NavLink>
+             <NavLink to="/">Spotify</NavLink>
+             <NavLink to="/apple">Apple Music</NavLink>
+             <NavLink to="/youtube">YouTube</NavLink>
+             <NavLink to="/social">Social Media</NavLink>
            </nav>
         </header>
         
