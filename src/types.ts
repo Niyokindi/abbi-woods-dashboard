@@ -113,3 +113,36 @@ export interface YouTubeLikeRecord {
   date: string;
   likes: number;
 }
+
+// Instagram Types
+export interface InstagramGeoData {
+  country: string;
+  followers: number;
+  likers: number;
+  share: number;
+}
+
+export interface InstagramCityData {
+  city: string;
+  country: string;
+  followers: number;
+  likers: number;
+  affinity: number;
+  fanScore: number;
+}
+
+export interface InstagramDemographic {
+  ageGroup: string;
+  malePercentage: number;
+  femalePercentage: number;
+}
+
+export interface InstagramGrowthRecord {
+  date: string;
+  followers: number;
+}
+
+export interface InstagramEngagementRecord {
+  date: string;
+  count: number;
+}

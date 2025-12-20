@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import type { StreamRecord, TrackData, FollowerRecord, PlaylistRecord, TrackPlaylistStat, CityAudience, CountryAudience, TrendMetrics, ListenerHistoryRecord, AppleMusicPlace, AppleMusicTrackStream, ApplePlaylistHistoryRecord, AppleTrackPlaylistCount, YouTubeDemographic, YouTubeGeoData, YouTubeViewRecord, YouTubeSubscriberRecord, YouTubeLikeRecord } from '../types';
+import type { StreamRecord, TrackData, FollowerRecord, PlaylistRecord, TrackPlaylistStat, CityAudience, CountryAudience, TrendMetrics, ListenerHistoryRecord, AppleMusicPlace, AppleMusicTrackStream, ApplePlaylistHistoryRecord, AppleTrackPlaylistCount, YouTubeDemographic, YouTubeGeoData, YouTubeViewRecord, YouTubeSubscriberRecord, YouTubeLikeRecord, InstagramGeoData, InstagramCityData, InstagramDemographic, InstagramGrowthRecord, InstagramEngagementRecord } from '../types';
 
 // Helper to parse CSV
 const parseCSV = async <T>(url: string): Promise<T[]> => {
@@ -122,6 +122,43 @@ interface RawYouTubeSubscribers {
   Date: string;
   Subscribers: string;
   'Subscribers Change': string;
+}
+
+interface RawInstagramGeo {
+  Rank: string;
+  Country: string;
+  Followers: string;
+  'Total % of Instagram Followers': string;
+  Likers: string;
+  'Total % of Instagram Likers': string;
+  Share: string;
+}
+
+interface RawInstagramCity {
+  City: string;
+  Country: string;
+  'Instagram Followers': string;
+  'Instagram Likers': string;
+  Affinity: string;
+}
+
+interface RawInstagramDemographics {
+  Category: string;
+  Group: string;
+  Male: string;
+  Female: string;
+  All: string;
+}
+
+interface RawInstagramFollowers {
+  Date: string;
+  Followers: string;
+}
+
+interface RawInstagramEngagement {
+  Date: string;
+  Likes?: string;
+  Comments?: string;
 }
 
 const formatDate = (dateStr: string): string => {
@@ -375,6 +412,82 @@ export const fetchYouTubeLikes = async (): Promise<YouTubeLikeRecord[]> => {
   return data.map(row => ({
     date: formatDate(row.Date),
     likes: parseNumber(row.Data)
+  })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+};
+
+// Instagram Fetchers
+export const fetchInstagramGeoData = async (): Promise<InstagramGeoData[]> => {
+  const data = await parseCSV<RawInstagramGeo>('/data/Instagram/Instagram Audience and Fanbase- Top Countries.csv');
+  return data
+    .filter(row => row.Country)
+    .map(row => ({
+      country: row.Country,
+      followers: parseNumber(row.Followers),
+      likers: parseNumber(row.Likers),
+      share: parsePercentage(row.Share)
+    }))
+    .sort((a, b) => b.followers - a.followers);
+};
+
+export const fetchInstagramCityData = async (): Promise<InstagramCityData[]> => {
+  const data = await parseCSV<RawInstagramCity>('/data/Instagram/Instagram cities audience.csv');
+  return data
+    .filter(row => row.City)
+    .map(row => {
+      const followers = parseNumber(row['Instagram Followers']);
+      const likers = parseNumber(row['Instagram Likers']);
+      const affinity = parseFloat(row.Affinity || '0');
+      
+      // Fan Score = (Followers * 0.5) + (Likers * 2) + (Affinity * 10)
+      const fanScore = (followers * 0.5) + (likers * 2) + (affinity * 10);
+
+      return {
+        city: row.City,
+        country: row.Country,
+        followers,
+        likers,
+        affinity,
+        fanScore
+      };
+    })
+    .sort((a, b) => b.fanScore - a.fanScore) // Sort by Fan Score instead of followers
+    .slice(0, 10); // Top 10 cities
+};
+
+export const fetchInstagramDemographics = async (type: 'followers' | 'likes'): Promise<InstagramDemographic[]> => {
+  const file = type === 'followers' 
+    ? 'Instagram Audience Demographics - Followers.csv' 
+    : 'Instagram Audience Demographics - Likes.csv';
+  
+  const data = await parseCSV<RawInstagramDemographics>(`/data/Instagram/${file}`);
+  
+  return data
+    .filter(row => row.Category === 'Age')
+    .map(row => ({
+      ageGroup: row.Group,
+      malePercentage: parsePercentage(row.Male),
+      femalePercentage: parsePercentage(row.Female)
+    }));
+};
+
+export const fetchInstagramGrowth = async (): Promise<InstagramGrowthRecord[]> => {
+  const data = await parseCSV<RawInstagramFollowers>('/data/Instagram/Instagram Followers Trends.csv');
+  return data.map(row => ({
+    date: formatDate(row.Date),
+    followers: parseNumber(row.Followers)
+  })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+};
+
+export const fetchInstagramEngagement = async (type: 'likes' | 'comments'): Promise<InstagramEngagementRecord[]> => {
+  const file = type === 'likes' 
+    ? 'Instagram avg_likes Trends.csv' 
+    : 'Instagram avg_comments Trends.csv';
+    
+  const data = await parseCSV<RawInstagramEngagement>(`/data/Instagram/${file}`);
+  
+  return data.map(row => ({
+    date: formatDate(row.Date),
+    count: parseNumber(type === 'likes' ? row.Likes || '' : row.Comments || '')
   })).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 };
 

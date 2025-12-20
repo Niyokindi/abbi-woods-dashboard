@@ -31,6 +31,9 @@ export const FollowersChart: React.FC<FollowersChartProps> = ({ data }) => {
     };
 
     const startVal = data[0].followers; 
+    const currentVal = data[data.length - 1].followers;
+    const totalGained = currentVal - startVal;
+
     const sepEndVal = findClosestValue('2025-09-30');
     const novEndVal = findClosestValue('2025-11-30');
 
@@ -41,7 +44,8 @@ export const FollowersChart: React.FC<FollowersChartProps> = ({ data }) => {
 
     return {
         mayToSep: calcChange(startVal, sepEndVal),
-        sepToNov: calcChange(sepEndVal, novEndVal)
+        sepToNov: calcChange(sepEndVal, novEndVal),
+        totalGained
     };
   }, [data]);
 
@@ -75,7 +79,12 @@ export const FollowersChart: React.FC<FollowersChartProps> = ({ data }) => {
   return (
     <div className="w-full bg-[#181818] p-6 rounded-lg shadow border border-[#282828] space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
-        <h3 className="text-xl font-bold leading-6 text-white">Followers Trend</h3>
+        <div>
+            <h3 className="text-xl font-bold leading-6 text-white">Followers Trend</h3>
+            <p className="text-sm text-[#b3b3b3] mt-1">
+                Gained since May 28, 2025: <span className="text-white font-bold">+{calculations?.totalGained?.toLocaleString() ?? 0}</span>
+            </p>
+        </div>
         
         {/* Custom Legend for Growth */}
         <div className="mt-4 sm:mt-0 flex gap-4 text-sm">
